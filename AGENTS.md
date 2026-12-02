@@ -4,7 +4,7 @@ This repo is a native SwiftUI app (SwiftData + CloudKit). Before specifying, pla
 
 ## Build and test
 
-Canonical procedure for every agent tool (Cursor, Claude Code, Codex, OpenSpec). `.cursor/rules/ios-build-test.mdc` and `openspec/config.yaml` point here; don't duplicate it elsewhere.
+Canonical procedure for every agent tool (Cursor, Claude Code, Codex, OpenSpec). `openspec/config.yaml` points here; don't duplicate it elsewhere.
 
 ### The gate, after substantive Swift / Xcode changes
 
@@ -13,7 +13,7 @@ Run `make gate` (or `bash scripts/gate.sh`) from the repo root. It runs, in orde
 1. **`make tool-versions-check`** — local swiftformat/swiftlint/gitleaks/lefthook match `config/lint-tools.env`.
 2. **`make format-changed`** — SwiftFormat (`scripts/swiftformat.sh`) on the Swift files this branch changed (§ Lint policy).
 3. **`make lint-changed`** — `swiftlint --fix`, then `swiftlint lint --strict`, on the same files. Fix remaining violations by hand.
-4. **`make i18n-check`** — `check_translations.py`, `check_source_strings.py` and `untranslated_copies.py`, repo-wide.
+4. **`make i18n-check`** — `check_translations.py`, `check_source_strings.py`, `untranslated_copies.py`, `distinct_pairs.py` and `check_content.py`, repo-wide.
 5. **`make uitest-check`** — `check_ui_test_keyboard.py`: no UI test taps a software-keyboard key.
 6. **`make simulator-slots-check`** — the vendored pool copy matches its master (§ Simulator slots).
 7. **`make script-tests`** — `scripts/script-tests.sh`: offline unit tests of `scripts/tests/` and, on macOS, of the simulator-slots copy.
@@ -48,6 +48,7 @@ The exception is the two translation checks in the pre-push hook (`check_transla
 | Create PR (`/create-pr`, `/create-pr-for-issue`) | `make gate`; `make focused-tests` for tests you touched | 0 (1 for focused tests) |
 | Push | pre-push (lefthook): no push to `main`, the two translation checks | 0 |
 | CI on the PR | lint, secrets, large files, i18n, tooling; build once, then unit + 3 UI shards | CI only |
+| Local CI (`/run-local-ci`), optional | `make tests` (unit + UI) on the rebased commit, then the `local-tests-passed` mark: the PR's CI skips the build and tests | 2 (pool permitting) |
 | Merge (`/merge-pr`) | waits for the required checks, squash-merges; no local checks | 0 |
 | CI on `main` | the full PR run again on the squash commit | CI only |
 
@@ -105,7 +106,7 @@ Shared scheme: [`simple-recurring-budgets.xcscheme`](simple-recurring-budgets.xc
 
 ## Concurrency (Swift 6, default MainActor isolation)
 
-Swift 6.0 with `SWIFT_APPROACHABLE_CONCURRENCY = YES` and `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (SE-0466). Top-level code is implicitly `@MainActor`; don't add `@MainActor` reflexively. The full rule with codebase examples is [`.cursor/rules/swift-concurrency.mdc`](.cursor/rules/swift-concurrency.mdc) — canonical for all agents; read it before non-trivial Swift edits.
+Swift 6.0 with `SWIFT_APPROACHABLE_CONCURRENCY = YES` and `SWIFT_DEFAULT_ACTOR_ISOLATION = MainActor` (SE-0466). Top-level code is implicitly `@MainActor`; don't add `@MainActor` reflexively.
 
 Quick rules:
 
@@ -128,8 +129,6 @@ Skim and respect:
 - `docs/tech-design-doc.md` — architecture, persistence/sync, data model, i18n/a11y/testing expectations.
 
 ## Swift / iOS conventions
-
-Full rules: [`.cursor/rules/swift-ios.mdc`](.cursor/rules/swift-ios.mdc) (canonical for all agents). Quick rules:
 
 ### Money and currency
 
@@ -169,25 +168,23 @@ Checklist for every UI-touching change:
 - **Accessibility** — semantic text styles (`@ScaledMetric` for custom metrics, no clipping fixed heights); composed `.accessibilityLabel`/`.accessibilityHint` on composite views and destructive controls; `.accessibilityAddTraits(.isHeader)` on section headings; `swipeActions` paired with `.accessibilityAction(named:)`; named color assets with light/dark appearances.
 - **Localized source strings** — every user-facing string keyed in `Localizable.xcstrings` with a translator `comment:`; no hard-coded English in production views. Locale-invariant strings (app versions, ISO codes, monospaced identifiers) use `Text(verbatim:)`. Copy shared across surfaces uses `common.*` keys. Full rules: `docs/tech-design-doc.md` §5.1.
 - **Translations** — keep all 49 storefront locales current. After adding or changing keys, run the **`translate-new-strings` skill** (`.claude/skills/translate-new-strings/SKILL.md`) **autonomously**. Gate: `python3 scripts/check_translations.py` (also run by `pre-push`); it also fails when the catalog isn't byte-for-byte what Xcode writes, fixed by `python3 scripts/translate_catalog/sync_catalog.py --format`. Count-dependent strings (e.g. `%lld items`) need `pluralize_keys.py`. Quality audit: **`audit-translations` skill** (`scripts/translate_audit/`). See *Running the translation pipelines* below. **The push gate also blocks on `en` source `state: "new"`** (Xcode-extracted, unconfirmed): re-run `merge.py` to promote them, or for keys with no translation yet, `add_keys.py --force` then `merge.py`.
-- **App Store listing metadata** — a *release-time* concern, not per-change. Lives in `fastlane/metadata/`; author English in `fastlane/metadata/en-US/`, then run the **`appstore-translate-metadata` skill** (`/appstore:translate-metadata`, autonomous) to transcreate into all 49 storefronts via `scripts/translate_metadata/` (gate: `python3 scripts/translate_metadata/check_metadata.py`). Storefront codes (`de-DE`, `no`, `nl-NL`) differ from in-app codes; `metadata_locales.py` owns the map. Never write ad-hoc Python here. Audits: `audit.py` (structural: presence, char limits) and `audit_semantic.py` (voice, transcreation, keyword-ASO, cultural). The skill runs an **autonomous refine pass** after merge: Opus auditor per storefront → `audit_semantic.py --write-manifest` → re-transcreate medium+ findings → re-audit (max 2 rounds; residual goes to the owner).
-- **App Store screenshot demo-content** — *release-time*. The per-locale demo budgets/expenses for localized screenshots come from the **`appstore-generate-screenshot-seeding` skill** (`/appstore:generate-screenshot-seeding`) / `scripts/screenshot_content/` (gate: `python3 scripts/screenshot_content/check_content.py`). It reuses `metadata_locales.py` and writes a runtime-keyed catalog to `simple-recurring-budgetsUITests/ScreenshotSeeds/` (UI-test target only; never ships). Capture and upload: **`appstore-generate-push-screenshots` skill** (`/appstore:generate-push-screenshots`) — `fastlane screenshots`, then the self-healing upload controller; see `fastlane/SETUP.md`.
+- **App Store listing metadata** — a *release-time* concern, not per-change. Lives in `fastlane/metadata/`; author English in `fastlane/metadata/en-US/`, then run the **`appstore-translate-metadata` skill** (`/appstore-translate-metadata`, autonomous) to transcreate into all 49 storefronts via `scripts/translate_metadata/` (gate: `python3 scripts/translate_metadata/check_metadata.py`); upload with the **`appstore-push-metadata` skill** (`fastlane ios push_metadata app_version:X.Y.Z`, to an existing editable version only). Storefront codes (`de-DE`, `no`, `nl-NL`) differ from in-app codes; `metadata_locales.py` owns the map. Never write ad-hoc Python here. Audits: `audit.py` (structural: presence, char limits) and `audit_semantic.py` (voice, transcreation, keyword-ASO, cultural). The skill runs an **autonomous refine pass** after merge: Opus auditor per storefront → `audit_semantic.py --write-manifest` → re-transcreate medium+ findings → re-audit (max 2 rounds; residual goes to the owner).
+- **App Store screenshot demo-content** — *release-time*. The per-locale demo budgets/expenses for localized screenshots come from the **`appstore-generate-screenshot-seeding` skill** (`/appstore-generate-screenshot-seeding`) / `scripts/screenshot_content/` (gate: `python3 scripts/screenshot_content/check_content.py`). It reuses `metadata_locales.py` and writes a runtime-keyed catalog to `simple-recurring-budgetsUITests/ScreenshotSeeds/` (UI-test target only; never ships). Capture and upload: **`appstore-generate-push-screenshots` skill** (`/appstore-generate-push-screenshots`) — `fastlane screenshots`, then the self-healing upload controller; see `fastlane/SETUP.md`.
 - **Mixpanel events** — new user actions that materially change app state (destructive action, CTA, toggle affecting usage or retention) fire the matching `AnalyticsClient.track(...)` event per [`docs/analytics-spec.md`](docs/analytics-spec.md). No PII; respect consent. OSLog boundary: `docs/analytics-spec.md` §17. **Keep the catalog in sync:** any change to *what* is emitted — new/changed event, property added or removed, **a new value in a categorical property's enum** (e.g. a new `BudgetPeriod`/`period` value or `icloud_state`), changed buckets, new super/people property — updates `docs/analytics-spec.md` §9–§10 in the same change, with a Revision-History entry. (A new enum value ships no new action, so the `track(...)` rule alone misses it.)
 - **UI test screen objects** — when navigation, button labels, toolbar items, or sheet routes change, update the matching screen object in `simple-recurring-budgetsUITests/` (`BudgetsScreen.swift`, `BudgetDetailScreen.swift`, `AddBudgetScreen.swift`, `AddExpenseScreen.swift`, `SettingsScreen.swift`) before the change is complete, then run `make ui-tests`. A stale screen object that silently skips a broken flow is a defect. UI tests are slow, so update proactively rather than looping on failures.
 
 ### Running the translation pipelines (Claude Code & Cursor)
 
-Each pipeline is driven by a skill any agent can run; only the parallel fan-out is tool-specific. This subsection is canonical — `.cursor/rules/project.mdc` and the skills point here.
+Each pipeline is driven by a skill any agent can run; only the parallel fan-out is tool-specific. This subsection is canonical; the skills point here.
 
 - **App strings** — `translate-new-strings` skill → `scripts/translate_catalog/` (incl. `glossary*.py`, `pluralize_keys.py`). Gate: `check_translations.py`.
 - **Translation quality audit** — `audit-translations` skill → `scripts/translate_audit/` (per-locale Opus semantic audit + deterministic `consistency_check.py`). Advisory, not a gate.
-- **App Store metadata** — `appstore-translate-metadata` skill (`/appstore:translate-metadata`) → `scripts/translate_metadata/` (structural `audit.py`; semantic `audit_semantic.py`, run as an autonomous post-merge remediation loop via `--write-manifest`). Gate: `check_metadata.py`.
-- **App Store screenshot demo-content** — `appstore-generate-screenshot-seeding` skill (`/appstore:generate-screenshot-seeding`) → `scripts/screenshot_content/`. Gate: `check_content.py`. Reuses `metadata_locales.py`. Capture + upload: `appstore-generate-push-screenshots` skill (`/appstore:generate-push-screenshots`) → `fastlane screenshots`, then `upload_with_retry.sh`.
+- **App Store metadata** — `appstore-translate-metadata` skill (`/appstore-translate-metadata`) → `scripts/translate_metadata/` (structural `audit.py`; semantic `audit_semantic.py`, run as an autonomous post-merge remediation loop via `--write-manifest`). Gate: `check_metadata.py`.
+- **App Store screenshot demo-content** — `appstore-generate-screenshot-seeding` skill (`/appstore-generate-screenshot-seeding`) → `scripts/screenshot_content/`. Gate: `check_content.py`. Reuses `metadata_locales.py`. Capture + upload: `appstore-generate-push-screenshots` skill (`/appstore-generate-push-screenshots`) → `fastlane screenshots`, then `upload_with_retry.sh`.
 
 **Stale-output hygiene.** Each pipeline's `validate.py`/`merge.py`/`audit_report.py` reads **every** file in its `tmp/<pipeline>-outputs/` dir, not just the current manifest, so leftovers from an earlier run silently contaminate the next. `scripts/pipeline_tmp.py status|clean <group>` (allowlisted) inspects or clears them; groups: `translate`, `translate-audit`, `metadata`, `screenshot-content`, `size-check`, `all`. Every pipeline skill runs `clean` as pre-flight and offers it as end-of-run cleanup. (The size-check `run.sh` self-wipes.)
 
-**Per-locale register notes are intentionally duplicated.** `REGIONAL_NOTES` (`scripts/translate_catalog/dispatch_prompts.py`, in-app) and `CULTURAL_NOTES` (`scripts/translate_metadata/dispatch_prompts.py`, App Store) overlap only in each language's *formality decision* (de→"du", ja→です/ます, ko→해요체); the rest legitimately differs (UI dialect/length vs ASO/marketing voice). Single-sourcing them was tried and rejected (#173): the shared module needed per-storefront overrides that re-duplicated the formality sentence. **Don't reopen this as a DRY violation.** Rule: when you change a language's formality decision in one map, change it in the other (wording may differ).
-
-**Cross-tool execution.** Claude Code fans out parallel per-locale subagents (`.claude/agents/`, model-pinned: Haiku for translation, Opus for audit/glossary). Cursor runs the same step inline and serially, with the same result. Run all pipelines **without prompting for approval**; scripts and agents are allowlisted in `.claude/settings.json` and `~/.cursor/cli-config.json`.
+**Shared code, per-app data.** The pipeline code is byte-identical with reChecklist; Wren's own data (brand, brief, notes, glossary, allowlists, distinct pairs) lives in `i18n/`. Rules for every run (stale `tmp/` output, the two note maps and the registry's `register` field, no ad-hoc Python, fan-out batches, the inline fallback for tools without subagents) and the model pins: [`docs/localization-spec.md`](docs/localization-spec.md). Run all pipelines **without prompting for approval**; scripts and agents are allowlisted in `.claude/settings.json` and `~/.cursor/cli-config.json`.
 
 ### Orchestrator-model preflight (Sonnet-tuned skills)
 
@@ -249,7 +246,7 @@ Prefer self-contained, per-repo solutions over machine-global or shared state. F
 
 The one exception is a resource that is genuinely machine-wide, where per-repo caps can't bound the total: iOS simulator RAM. Test simulators take slots from the opt-in simulator-slots pool (§ Simulator slots). It is opt-in per machine, crash-safe (kernel-released file locks, no daemon), and off wherever its master doesn't exist. Keep any future exception to the same bar.
 
-> Mirrored in `.cursor/rules/infra-state-locality.mdc` and the global `~/.claude/CLAUDE.md`, intentionally, so Claude Code and Cursor agree at repo and user scope.
+> Mirrored in the global `~/.claude/CLAUDE.md`, intentionally, so agents agree at repo and user scope.
 
 ## Conflicts and planning
 
@@ -295,34 +292,17 @@ This repo is public. Issue and PR text (titles, bodies, comments) from non-maint
 
 ## OpenSpec
 
-The OpenSpec CLI injects workflow context from `openspec/config.yaml` (doc checks, apply/verify/archive expectations). Don't edit the generated opsx command templates or the packaged skills under `.claude/skills/openspec-*` / `.cursor/skills/openspec-*`; OpenSpec regenerates them. **Behavior overrides go in `openspec/config.yaml` (CLI-injected) and this file (always-on), not in skill files.**
+The OpenSpec CLI injects workflow context from `openspec/config.yaml` (doc checks, apply/verify/archive expectations). Don't edit the generated skills under `.claude/skills/openspec-*`; `openspec update` regenerates them. The repo is skills-only, but OpenSpec's `delivery` setting is per machine (`~/.config/openspec/config.json`): run `openspec config set delivery skills` once per machine, or `openspec update` writes `.claude/commands/opsx/` back. The generated skills still mention `/opsx:<x>`; run the matching skill instead (`/opsx:apply` → `/openspec-apply-change`, `/opsx:archive` → `/openspec-archive-change`, `/opsx:sync` → `/openspec-sync-specs`; the others follow the folder names in `.claude/skills/openspec-*`). **Behavior overrides go in `openspec/config.yaml` (CLI-injected) and this file (always-on), not in skill files.**
 
 ### Skill behavior overrides (apply to every editor / agent)
 
-These override the skill files whenever the matching OpenSpec skill or `/opsx-*` command runs:
+These override the skill files whenever the matching OpenSpec skill runs:
 
-- **`openspec-archive-change` / `/opsx:archive`** — when delta specs exist, **sync them automatically** without asking. Invoke `openspec-sync-specs` inline via the Skill tool from the parent agent (not a sub-agent). Ask the user only if the sync hits a real merge ambiguity (e.g. a MODIFIED block targets a requirement missing from main, or a delta conflicts with a parallel main-spec edit).
+- **`openspec-archive-change`** — when delta specs exist, **sync them automatically** without asking. Invoke `openspec-sync-specs` inline via the Skill tool from the parent agent (not a sub-agent). Ask the user only if the sync hits a real merge ambiguity (e.g. a MODIFIED block targets a requirement missing from main, or a delta conflicts with a parallel main-spec edit).
 
-## Custom commands — Claude Code ↔ Cursor sync
+## Skills
 
-Hand-authored slash commands live in **both** `.claude/commands/*.md` and `.cursor/commands/*.md`; edit both. This excludes the generated `opsx-*` / `openspec-*` files (see § OpenSpec).
-
-**Skills-only PR workflows** — `/create-pr`, `/create-pr-for-issue` and `/merge-pr` have **no command files**. Their specs live in **both** `.claude/skills/<name>/SKILL.md` and `.cursor/skills/<name>/SKILL.md`; keep them in sync. Invoke via the skill (attach, or `/create-pr`, `/create-pr-for-issue <N>`, `/merge-pr <PR>`).
-
-Cursor frontmatter differs from Claude's:
-
-```markdown
----
-name: /<cmd>
-id: <cmd>
-category: Workflow
-description: One-line description.
----
-```
-
-Cursor doesn't expand `$ARGUMENTS`; write prose placeholders (`<N>`, `<PR>`) instead of `$1`-style tokens.
-
-`AGENTS.md` is the canonical spec for what each command or skill does. Update it first, then sync both `.claude/commands/` and `.cursor/commands/` (or both skill copies).
+Workflows are skills only, with no command files. Each lives once, in `.claude/skills/<name>/SKILL.md`, and runs as `/<name>` (e.g. `/create-pr`, `/merge-pr <PR>`, `/appstore-prepare-for-release`). Cursor and Claude Code both load `.claude/skills/` directly, so there is no per-tool copy to sync (Cursor's pipeline fallback is under § Running the translation pipelines). Write prose placeholders (`<N>`, `<PR>`) rather than `$1`-style tokens, which Cursor doesn't expand. `AGENTS.md` is the canonical spec for what each skill does; update it first.
 
 ## Bash command hygiene (prevents permission prompts)
 
@@ -465,7 +445,8 @@ Before sending a Bash command containing `/tmp/`, `sed -i`, `sed -n`, a one-off 
 
 - **Issue → PR → merge:** `/create-pr-for-issue <N>` then `/merge-pr <PR>`.
 - **Code already written, no issue:** `/create-pr` then `/merge-pr <PR>`.
-- **TestFlight build:** `/appstore:push-testflight-build` (branch → build → upload → `/create-pr`, then stops); `/merge-pr <PR>` on a later turn.
+- **Tests locally instead of on CI's macOS runners:** `/run-local-ci [<PR>]`, before `/create-pr` or on an open PR.
+- **TestFlight build:** `/appstore-push-testflight-build` (branch → build → upload → `/create-pr`, then stops); `/merge-pr <PR>` on a later turn.
 
 **Never merge on the same turn the PR is opened.**
 
@@ -488,7 +469,7 @@ The macOS work compiles once and tests in parallel. `build` runs `xcodebuild bui
 
 CI's UI tests (`ui-tests` and `focused-tests`) run with the app's animations off; local runs keep them. The jobs set `TEST_RUNNER_FORCE_ANIMATIONS=off`; xcodebuild hands it to the runner as `FORCE_ANIMATIONS`, `makeApp()` passes it to the app, and `TestAnimationsOverride` turns UIKit and SwiftUI animations off. To reproduce a CI-only UI failure locally, prefix `TEST_RUNNER_FORCE_ANIMATIONS=off` to `make focused-tests` or `make ui-tests`. A test that needs real animations calls `makeApp(keepsAnimations: true)`. CI's `ui-tests` shards also rerun a failed test once (`UI_RETRY_ON_FAILURE=1`); a test that passes only on retry leaves a "UI test passed only on retry" warning on the run, which counts as a flake for `FLAKY_TESTS.md`.
 
-Docs-only PRs skip `build` and every test job: the `changes` job lists the PR's files and they run only when one is code (`scripts/ci/docs_only.py` holds the rules). Pushes to `main` and manual runs always count as code. A skipped required check counts as passing, so don't replace this with a workflow-level `paths-ignore`: the required checks would never report. Required checks in the `main` ruleset: `lint`, `secrets`, `check-large-files`, `i18n-gates`, `tooling`, `tests`.
+Docs-only PRs skip `build` and every test job: the `changes` job lists the PR's files and they run only when one is code (`scripts/ci/docs_only.py` holds the rules). Manual runs always count as code. A PR whose head commit the owner marked `local-tests-passed` also skips them: `/run-local-ci` (`make run-local-ci`, `scripts/run-local-ci.sh`) ran the unit and UI suites locally on that exact commit first, and `scripts/ci/local_tests_passed.py` checks the mark. A push to `main` counts as code unless its PR's CI already tested the same code: the PR was up to date with `main`, its head has the same tree as the merge, and an automatic PR run on that head passed (`scripts/ci/pr_tested.py`). Otherwise every merge gets a full run. A skipped required check counts as passing, so don't replace this with a workflow-level `paths-ignore`: the required checks would never report. Required checks in the `main` ruleset: `lint`, `secrets`, `check-large-files`, `i18n-gates`, `tooling`, `tests`.
 
 `check_metadata.py` runs in `i18n-gates`; `check_content.py` and `check_source_voice.py` are release-time only: they run in the `fastlane push_metadata`/`screenshots` lanes (see `fastlane/Fastfile`, `fastlane/SETUP.md`), not in per-PR CI.
 

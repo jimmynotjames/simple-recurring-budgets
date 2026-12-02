@@ -2,6 +2,8 @@
 
 from __future__ import annotations
 
+import contextlib
+import io
 import json
 import sys
 import tempfile
@@ -123,6 +125,16 @@ class RenderTests(unittest.TestCase):
     def test_docs_only_note(self) -> None:
         self.assertIn("Docs-only change", cs.render(_data(code="false")))
 
+    def test_already_tested_note_on_a_push(self) -> None:
+        body = cs.render(_data(code="false", event="push"))
+        self.assertIn("Already tested", body)
+        self.assertNotIn("Docs-only", body)
+
+    def test_tested_locally_note_on_a_marked_pr(self) -> None:
+        body = cs.render(_data(code="false", event="pull_request", skip="local-tests-passed"))
+        self.assertIn("Tested locally", body)
+        self.assertNotIn("Docs-only", body)
+
     def test_failures_retries_annotations_tally_and_bundles(self) -> None:
         reports = [{
             "job": "ui-tests-editing", "counts": {"total": 40, "passed": 39, "failed": 1},
@@ -213,7 +225,11 @@ class PostTests(unittest.TestCase):
             env = {"GITHUB_REPOSITORY": "o/r", "GITHUB_RUN_ID": "7", "GITHUB_EVENT_NAME": "pull_request",
                    "GITHUB_EVENT_PATH": str(event), "GITHUB_STEP_SUMMARY": str(summary)}
             gh = FakeGh({"-X": cs.GhError("Resource not accessible by integration")})
-            self.assertEqual(cs.main(["post", "--reports", tmp], env, gh), 0)
+            # Capture stdout: an uncaptured `::warning::` line becomes a real annotation on the CI run.
+            out = io.StringIO()
+            with contextlib.redirect_stdout(out):
+                self.assertEqual(cs.main(["post", "--reports", tmp], env, gh), 0)
+            self.assertIn("::warning::CI summary not posted on PR #3", out.getvalue())
             self.assertIn("`b@1234567`", summary.read_text())
 
 

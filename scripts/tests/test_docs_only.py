@@ -24,7 +24,6 @@ class DocsOnlyTests(unittest.TestCase):
             "releases/2.0.md",
             ".claude/skills/merge-pr/SKILL.md",
             ".claude/settings.json",
-            ".cursor/rules/project.mdc",
             ".github/pull_request_template.md",
         ):
             with self.subTest(path=path):
@@ -39,6 +38,7 @@ class DocsOnlyTests(unittest.TestCase):
             "LICENSE",
             "scripts/build.sh",
             "scripts/translate_catalog/PROMPT_TEMPLATE.md",
+            "i18n/brief.md",
             "fastlane/Fastfile",
             ".github/workflows/ci.yml",
             "lefthook.yml",

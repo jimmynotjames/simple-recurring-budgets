@@ -180,32 +180,34 @@ commit instead, which is not on `main`. If a later build replaces this one
 (failed test, rejection), resolve it again for the new PR and overwrite the
 field.
 
-The **binary source commit** is the lane's `chore(release): set build number
-to <N>` commit: the lane bumps the build number, archives that tree, then
-commits only the bump, so this commit's tree is what was uploaded. Anything
-under `releases/` is excluded from the check because snapshot edits don't
-affect the binary.
+The lane bumps the build number, archives that tree, then commits only the
+bump as `chore(release): set build number to <N>`, so that **build-number
+commit** is exactly what was uploaded. Files under `releases/` are left out of
+the check, because snapshot edits don't affect the binary.
 
 1. Confirm the PR merged and resolve its squash-merge commit:
    `gh pr view <PR> --json state,mergeCommit --jq '.state + " " + .mergeCommit.oid'`.
    Anything but `MERGED` means stop: there is no release commit yet.
-2. Find the binary source commit in
+2. Find the build-number commit in
    `gh pr view <PR> --json commits --jq '.commits[] | .oid + " " + .messageHeadline'`.
    It and the PR head may exist only on the deleted release branch, so run
    `git fetch origin pull/<PR>/head` before the checks.
-3. Run `git diff --quiet <binary source commit> <merge commit> -- . ':!releases'`.
+3. Run `git diff --quiet <build-number commit> <merge commit> -- . ':!releases'`.
    Exit 0 means the trees match, and the merge commit is the release commit.
    (Swap `--quiet` for `--stat` to see what differs; `--stat` exits 0 either
    way, so don't judge by its exit code.)
-4. Exit 1 means the squash holds changes that aren't in the binary: `main`
-   moved while the PR was open, or `/create-pr` committed fixes after the
-   lane's commit. Run the same check against the PR's head commit
-   (`gh pr view <PR> --json headRefOid --jq .headRefOid`). If that exits 0,
-   use the head commit as the release commit and note why in the snapshot;
-   the tag will then sit off `main`, so P0.2's `git log vLAST..main` also
-   lists `main` commits from while the PR was open. If neither exits 0, stop
-   and report: no commit matches the binary exactly, and the user decides
-   what to tag.
+4. Exit 1 means the squash holds changes that aren't in the binary. Run the
+   same check against the PR's head commit
+   (`gh pr view <PR> --json headRefOid --jq .headRefOid`):
+   - Exit 0: `main` moved while the PR was open. Use the head commit as the
+     release commit and note why in the snapshot; the tag will then sit off
+     `main`, so P0.2's `git log vLAST..main` also lists `main` commits from
+     while the PR was open.
+   - Exit 1: the branch changed app files after the upload (for example
+     `/create-pr` fixes), so the uploaded binary doesn't match the reviewed
+     code. Stop and report what differs. Don't record a release commit; the
+     candidate needs re-cutting, since a different binary is never relabelled
+     as tested.
 5. Record it in the snapshot header as `Release commit: <short-sha>` and in
    the P4.1 Note.
 
@@ -220,5 +222,4 @@ TestFlight for the final manual test (Settings must show vX.Y.Z (<N>) with no
 'Debug' badge). That exact build is what you attach to the version in ASC and
 submit for review — nothing has been submitted yet."** If running under
 `/appstore:prepare-for-release`, mark the corresponding snapshot items and
-continue the checklist. After the PR merges, resolve and record the release
-commit per "After the version/build PR merges" above.
+continue the checklist.

@@ -255,8 +255,8 @@ build is live on the App Store. Rejected or abandoned candidates get no tag.
   - local: `git rev-parse -q --verify 'vX.Y.Z^{commit}'`
   - origin: `git ls-remote --tags origin 'refs/tags/vX.Y.Z' 'refs/tags/vX.Y.Z^{}'`.
     For an annotated tag the `^{}` line is the commit; a lightweight tag
-    (such as `v1.0.0`) prints only the plain line, which is the commit.
-    Don't query `^{}` alone: it prints nothing for a lightweight tag.
+    (such as `v1.0.0`) prints only the plain line, which is the commit, so
+    never query `^{}` alone.
 
   If the tag exists and points at the release commit, push it if `origin`
   lacks it and change nothing else. If it points anywhere else, stop and ask;

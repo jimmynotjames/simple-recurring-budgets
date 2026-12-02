@@ -170,6 +170,41 @@ CI's full run is green.
   release-candidate build <N> uploaded to TestFlight for App Store submission;
   cross-cutting concerns section all N/A (build infrastructure only).
 
+### After the version/build PR merges
+
+Run this once `/merge-pr` has landed the PR (normally driven from
+`/appstore:prepare-for-release` at P4.1). It resolves the **release commit**:
+the commit on `main` whose app tree matches the shipped binary, which P6.3
+later tags.
+
+The **binary source commit** is the lane's `chore(release): set build number
+to <N>` commit: the lane bumps the build number, archives that tree, then
+commits only the bump, so this commit's tree is what was uploaded. Anything
+under `releases/` is excluded from the check because snapshot edits don't
+affect the binary.
+
+1. Resolve the PR's squash-merge commit:
+   `gh pr view <PR> --json mergeCommit --jq .mergeCommit.oid`.
+2. Find the binary source commit in
+   `gh pr view <PR> --json commits --jq '.commits[] | .oid + " " + .messageHeadline'`.
+   It may exist only on the deleted release branch: if
+   `git cat-file -e <binary source commit>` fails, run
+   `git fetch origin pull/<PR>/head`.
+3. Run `git diff --stat <binary source commit> <merge commit> -- . ':!releases'`.
+   It must print nothing. If so, the merge commit is the release commit.
+4. If it prints anything, the squash holds changes that aren't in the binary:
+   `main` moved while the PR was open, or `/create-pr` committed fixes after
+   the lane's commit. Run the same check against the PR's head commit
+   (`gh pr view <PR> --json headRefOid --jq .headRefOid`, fetched in step 2).
+   If that prints nothing, use the head commit as the release commit and note
+   why in the snapshot. If neither is empty, stop and report: no commit
+   matches the binary exactly, and the user decides what to tag.
+5. Record it in the snapshot header as `Release commit: <short-sha>` and in
+   the P4.1 Note.
+
+When P4.1 reuses an existing candidate instead of cutting one, run the same
+steps against the PR that landed that candidate's build-number commit.
+
 ### Done — hand back to the checklist
 
 Report: **"Release candidate build <N> (vX.Y.Z) is uploaded and PR #<PR> is
@@ -178,4 +213,5 @@ TestFlight for the final manual test (Settings must show vX.Y.Z (<N>) with no
 'Debug' badge). That exact build is what you attach to the version in ASC and
 submit for review — nothing has been submitted yet."** If running under
 `/appstore:prepare-for-release`, mark the corresponding snapshot items and
-continue the checklist.
+continue the checklist. After the PR merges, resolve and record the release
+commit per "After the version/build PR merges" above.

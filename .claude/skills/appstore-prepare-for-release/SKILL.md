@@ -76,6 +76,7 @@ Master: docs/app-store-release-checklist.md @ <short-sha at snapshot creation>
 Status: in-flight            # in-flight | complete | abandoned
 Version: X.Y.Z · Build: —    # build filled at P4.1
 Started: YYYY-MM-DD · Submitted: — · Released: — · Monitoring ends: —
+Release commit: — · Git tag: —   # commit filled at P4.1, tag at P6.3
 
 <full copied checklist body, Phase 0 → Phase 7>
 ```
@@ -232,7 +233,11 @@ its build number (from the commit subject) and skip to P4.2. Otherwise invoke
 `/appstore-push-release-build` and let its recipe run (it re-confirms the
 version from P0.6). Either way, copy the
 build number into the snapshot header; this one build is both the final
-TestFlight test target (P4.3) and the binary attached in P5.1.
+TestFlight test target (P4.3) and the binary attached in P5.1. Once the
+version/build PR has merged (or, for a reused candidate, using the PR that
+landed it), resolve the release commit per `appstore-push-release-build`'s
+"After the version/build PR merges" and record `Release commit:` in the
+header and the P4.1 Note.
 
 **P4.3 — final manual test.** 🎈 Give the user the exact build number to
 install via TestFlight. Default to updating over their existing install, not
@@ -255,6 +260,38 @@ caching), and Device B never needs to be the user's primary device, so nothing a
 A sync failure here is a hard blocker on P5.1: send the user back to
 `/cloudkit-deploy-schema` rather than letting them proceed to submission.
 Record pass/fail and which direction(s) were tested.
+
+**P6.3 — tag the release.** Tag only after the user confirms in P6.2 that the
+build is live on the App Store. Rejected or abandoned candidates get no tag.
+
+- **Name:** `vX.Y.Z` from the marketing version, padding missing components
+  with `.0` (`1.1` → `v1.1.0`, `2.0` → `v2.0.0`). The build number stays out
+  of the name.
+- **Target:** the header's `Release commit` (see P4.1), not a snapshot or
+  chore commit. If it is missing, resolve it first per
+  `appstore-push-release-build`'s "After the version/build PR merges".
+  Before tagging, confirm it belongs to the build that went live:
+  `git show <release commit>:simple-recurring-budgets.xcodeproj/project.pbxproj | grep -m1 CURRENT_PROJECT_VERSION`
+  must equal the header's `Build`. If it doesn't (a re-cut left a stale
+  field), resolve it again for the live build's PR.
+- **Existing tag:** check both places before creating anything:
+  - local: `git rev-parse -q --verify 'vX.Y.Z^{commit}'`
+  - origin: `git ls-remote --tags origin 'refs/tags/vX.Y.Z' 'refs/tags/vX.Y.Z^{}'`.
+    For an annotated tag the `^{}` line is the commit; a lightweight tag
+    (such as `v1.0.0`) prints only the plain line, which is the commit, so
+    never query `^{}` alone.
+
+  If the tag exists and points at the release commit, push it if `origin`
+  lacks it and change nothing else. If it points anywhere else, stop and ask;
+  never delete, move, or force-push a tag.
+- **Create:** an annotated tag,
+  `git tag -a vX.Y.Z <release commit> -m "App Store release <version> (<N>), released YYYY-MM-DD."`,
+  then `git push origin vX.Y.Z`. `<version>` is `MARKETING_VERSION` as-is
+  (`1.0`, `1.0.1`) and `<N>` the build. Push the tag on its own, not through
+  a PR.
+
+Record `Git tag: vX.Y.Z` in the header along with the release date, and fill
+P6.3's Note with the tag, commit, and push result.
 
 ### 4. Wait states — end the session cleanly
 

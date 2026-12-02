@@ -4,6 +4,7 @@ Master: docs/app-store-release-checklist.md @ 4e583fb
 Status: complete
 Version: 1.0 · Build: 17
 Started: 2026-07-12 · Submitted: 2026-07-13 · Released: 2026-07-22 · Monitoring ends: 2026-07-29
+Release commit: 34bcc57 · Git tag: v1.0.0
 
 ---
 
@@ -461,6 +462,10 @@ Started: 2026-07-12 · Submitted: 2026-07-13 · Released: 2026-07-22 · Monitori
       > upload build 17" — the commit that set `MARKETING_VERSION` to 1.0 and
       > build number to 17, matching the build attached in ASC per P5.1).
       > Released 2026-07-22. Tag pushed to origin.
+      > 2026-12-01 — Release commit re-verified with the P4.1 check:
+      > `git diff --quiet 7320193 34bcc57 -- . ':!releases'` (lane's build-17
+      > commit vs. the #313 squash) exits 0. `v1.0.0` is a lightweight
+      > tag, predating the annotated-tag convention; left as is.
 - [x] **P6.4** Bump `MARKETING_VERSION` to the next minor version (e.g.
       `1.0` → `1.1`, or `1.0.0` → `1.1.0`) — same technique as
       `/appstore:push-release-build` step 4: update every

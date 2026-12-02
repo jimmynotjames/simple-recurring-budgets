@@ -170,6 +170,50 @@ CI's full run is green.
   release-candidate build <N> uploaded to TestFlight for App Store submission;
   cross-cutting concerns section all N/A (build infrastructure only).
 
+### After the version/build PR merges
+
+Run this once `/merge-pr` has landed the PR (normally driven from
+`/appstore-prepare-for-release` at P4.1). It resolves the **release commit**,
+which P6.3 later tags: normally the PR's squash-merge commit on `main`, whose
+app tree matches the shipped binary. In the step 4 fallback it is the PR's head
+commit instead, which is not on `main`. If a later build replaces this one
+(failed test, rejection), resolve it again for the new PR and overwrite the
+field.
+
+The lane bumps the build number, archives that tree, then commits only the
+bump as `chore(release): set build number to <N>`, so that **build-number
+commit** is exactly what was uploaded. Files under `releases/` are left out of
+the check, because snapshot edits don't affect the binary.
+
+1. Confirm the PR merged and resolve its squash-merge commit:
+   `gh pr view <PR> --json state,mergeCommit --jq '.state + " " + .mergeCommit.oid'`.
+   Anything but `MERGED` means stop: there is no release commit yet.
+2. Find the build-number commit in
+   `gh pr view <PR> --json commits --jq '.commits[] | .oid + " " + .messageHeadline'`.
+   It and the PR head may exist only on the deleted release branch, so run
+   `git fetch origin pull/<PR>/head` before the checks.
+3. Run `git diff --quiet <build-number commit> <merge commit> -- . ':!releases'`.
+   Exit 0 means the trees match, and the merge commit is the release commit.
+   (Swap `--quiet` for `--stat` to see what differs; `--stat` exits 0 either
+   way, so don't judge by its exit code.)
+4. Exit 1 means the squash holds changes that aren't in the binary. Run the
+   same check against the PR's head commit
+   (`gh pr view <PR> --json headRefOid --jq .headRefOid`):
+   - Exit 0: `main` moved while the PR was open. Use the head commit as the
+     release commit and note why in the snapshot; the tag will then sit off
+     `main`, so P0.2's `git log vLAST..main` also lists `main` commits from
+     while the PR was open.
+   - Exit 1: the branch changed app files after the upload (for example
+     `/create-pr` fixes), so the uploaded binary doesn't match the reviewed
+     code. Stop and report what differs. Don't record a release commit; the
+     candidate needs re-cutting, since a different binary is never relabelled
+     as tested.
+5. Record it in the snapshot header as `Release commit: <short-sha>` and in
+   the P4.1 Note.
+
+When P4.1 reuses an existing candidate instead of cutting one, run the same
+steps against the PR that landed that candidate's build-number commit.
+
 ### Done — hand back to the checklist
 
 Report: **"Release candidate build <N> (vX.Y.Z) is uploaded and PR #<PR> is

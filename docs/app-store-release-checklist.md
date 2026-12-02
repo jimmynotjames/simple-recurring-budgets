@@ -234,6 +234,11 @@ log of what shipped) gets its entry filled in at close-out (P7.5).
       to N` commit (`git log <that-sha>..main --oneline --
       simple-recurring-budgets/` is empty), reuse that build instead of
       cutting another.
+      Once the PR merges, resolve the **release commit** (normally the PR's
+      squash on `main`, whose app tree matches the binary; see
+      `/appstore-push-release-build` "After the version/build PR merges")
+      and record it in the snapshot header. P6.3 tags it. If a later build
+      replaces this one, resolve it again and overwrite the field.
       > Note:
 - [ ] **P4.2** 🎈 Wait for the build to finish processing (~30 min); check
       email for ITMS post-processing warnings.
@@ -317,9 +322,18 @@ log of what shipped) gets its entry filled in at close-out (P7.5).
 - [ ] **P6.2** 🎈 On approval: release per the P5.1 choice; confirm the new
       version is live on the App Store.
       > Note:
-- [ ] **P6.3** Record the release date in the snapshot and tag the repo:
-      `git tag vX.Y.Z <release-merge-sha> && git push origin vX.Y.Z`
-      (this is what makes P0.2 work next time).
+- [ ] **P6.3** Once P6.2 confirms the build is live, record the release date
+      in the snapshot, then tag the release commit recorded at P4.1 and push
+      the tag:
+      `git tag -a vX.Y.Z <release commit> -m "App Store release <version> (<N>), released YYYY-MM-DD."`
+      then `git push origin vX.Y.Z`. The name pads the marketing version to
+      three parts (`1.1` → `v1.1.0`); the message carries the version as-is
+      and the build. Check
+      for an existing tag locally and on origin first, and never move,
+      delete, or force-push one (details in `/appstore-prepare-for-release`
+      "P6.3 — tag the release"). Rejected or abandoned candidates get no tag.
+      Record `Git tag:` in the snapshot header. Tags are what make P0.2 work
+      next time.
       > Note:
 - [ ] **P6.4** Bump `MARKETING_VERSION` to the next minor version (e.g.
       `1.0` → `1.1`, or `1.0.0` → `1.1.0`), same technique as

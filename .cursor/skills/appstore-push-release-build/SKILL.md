@@ -173,9 +173,12 @@ CI's full run is green.
 ### After the version/build PR merges
 
 Run this once `/merge-pr` has landed the PR (normally driven from
-`/appstore:prepare-for-release` at P4.1). It resolves the **release commit**:
-the commit on `main` whose app tree matches the shipped binary, which P6.3
-later tags.
+`/appstore:prepare-for-release` at P4.1). It resolves the **release commit**,
+which P6.3 later tags: normally the PR's squash-merge commit on `main`, whose
+app tree matches the shipped binary. In the step 4 fallback it is the PR's head
+commit instead, which is not on `main`. If a later build replaces this one
+(failed test, rejection), resolve it again for the new PR and overwrite the
+field.
 
 The **binary source commit** is the lane's `chore(release): set build number
 to <N>` commit: the lane bumps the build number, archives that tree, then
@@ -183,22 +186,26 @@ commits only the bump, so this commit's tree is what was uploaded. Anything
 under `releases/` is excluded from the check because snapshot edits don't
 affect the binary.
 
-1. Resolve the PR's squash-merge commit:
-   `gh pr view <PR> --json mergeCommit --jq .mergeCommit.oid`.
+1. Confirm the PR merged and resolve its squash-merge commit:
+   `gh pr view <PR> --json state,mergeCommit --jq '.state + " " + .mergeCommit.oid'`.
+   Anything but `MERGED` means stop: there is no release commit yet.
 2. Find the binary source commit in
    `gh pr view <PR> --json commits --jq '.commits[] | .oid + " " + .messageHeadline'`.
-   It may exist only on the deleted release branch: if
-   `git cat-file -e <binary source commit>` fails, run
-   `git fetch origin pull/<PR>/head`.
-3. Run `git diff --stat <binary source commit> <merge commit> -- . ':!releases'`.
-   It must print nothing. If so, the merge commit is the release commit.
-4. If it prints anything, the squash holds changes that aren't in the binary:
-   `main` moved while the PR was open, or `/create-pr` committed fixes after
-   the lane's commit. Run the same check against the PR's head commit
-   (`gh pr view <PR> --json headRefOid --jq .headRefOid`, fetched in step 2).
-   If that prints nothing, use the head commit as the release commit and note
-   why in the snapshot. If neither is empty, stop and report: no commit
-   matches the binary exactly, and the user decides what to tag.
+   It and the PR head may exist only on the deleted release branch, so run
+   `git fetch origin pull/<PR>/head` before the checks.
+3. Run `git diff --quiet <binary source commit> <merge commit> -- . ':!releases'`.
+   Exit 0 means the trees match, and the merge commit is the release commit.
+   (Swap `--quiet` for `--stat` to see what differs; `--stat` exits 0 either
+   way, so don't judge by its exit code.)
+4. Exit 1 means the squash holds changes that aren't in the binary: `main`
+   moved while the PR was open, or `/create-pr` committed fixes after the
+   lane's commit. Run the same check against the PR's head commit
+   (`gh pr view <PR> --json headRefOid --jq .headRefOid`). If that exits 0,
+   use the head commit as the release commit and note why in the snapshot;
+   the tag will then sit off `main`, so P0.2's `git log vLAST..main` also
+   lists `main` commits from while the PR was open. If neither exits 0, stop
+   and report: no commit matches the binary exactly, and the user decides
+   what to tag.
 5. Record it in the snapshot header as `Release commit: <short-sha>` and in
    the P4.1 Note.
 

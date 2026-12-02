@@ -247,6 +247,10 @@ build is live on the App Store. Rejected or abandoned candidates get no tag.
 - **Target:** the header's `Release commit` (see P4.1), not a snapshot or
   chore commit. If it is missing, resolve it first per
   `appstore-push-release-build`'s "After the version/build PR merges".
+  Before tagging, confirm it belongs to the build that went live:
+  `git show <release commit>:simple-recurring-budgets.xcodeproj/project.pbxproj | grep -m1 CURRENT_PROJECT_VERSION`
+  must equal the header's `Build`. If it doesn't (a re-cut left a stale
+  field), resolve it again for the live build's PR.
 - **Existing tag:** check both places before creating anything:
   - local: `git rev-parse -q --verify 'vX.Y.Z^{commit}'`
   - origin: `git ls-remote --tags origin 'refs/tags/vX.Y.Z' 'refs/tags/vX.Y.Z^{}'`.
@@ -258,8 +262,10 @@ build is live on the App Store. Rejected or abandoned candidates get no tag.
   lacks it and change nothing else. If it points anywhere else, stop and ask;
   never delete, move, or force-push a tag.
 - **Create:** an annotated tag,
-  `git tag -a vX.Y.Z <release commit> -m "App Store release X.Y (N), released YYYY-MM-DD."`,
-  then `git push origin vX.Y.Z`. Push the tag on its own, not through a PR.
+  `git tag -a vX.Y.Z <release commit> -m "App Store release <version> (<N>), released YYYY-MM-DD."`,
+  then `git push origin vX.Y.Z`. `<version>` is `MARKETING_VERSION` as-is
+  (`1.0`, `1.0.1`) and `<N>` the build. Push the tag on its own, not through
+  a PR.
 
 Record `Git tag: vX.Y.Z` in the header along with the release date, and fill
 P6.3's Note with the tag, commit, and push result.

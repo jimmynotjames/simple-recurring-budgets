@@ -463,8 +463,8 @@ Release commit: 34bcc57 · Git tag: v1.0.0
       > build number to 17, matching the build attached in ASC per P5.1).
       > Released 2026-07-22. Tag pushed to origin.
       > 2026-12-01 — Release commit re-verified with the P4.1 check:
-      > `git diff --stat 7320193 34bcc57 -- . ':!releases'` (lane's build-17
-      > commit vs. the #313 squash) prints nothing. `v1.0.0` is a lightweight
+      > `git diff --quiet 7320193 34bcc57 -- . ':!releases'` (lane's build-17
+      > commit vs. the #313 squash) exits 0. `v1.0.0` is a lightweight
       > tag, predating the annotated-tag convention; left as is.
 - [x] **P6.4** Bump `MARKETING_VERSION` to the next minor version (e.g.
       `1.0` → `1.1`, or `1.0.0` → `1.1.0`) — same technique as

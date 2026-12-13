@@ -2,7 +2,8 @@ require "fileutils"
 
 # Archives and exports the App Store .ipa with plain xcodebuild, ported from checklists'
 # ReleaseBuild#archive_and_export. fastlane's build_app (gym) opens the project with the
-# xcodeproj gem, which can't read the Xcode 27.2 project.xcproj format.
+# xcodeproj gem, which can't read the Xcode 27.2 project.xcproj format. This is the permanent
+# approach: the release lanes don't depend on that gem, even once it can read the format.
 class ReleaseArchive
   PROJECT = "simple-recurring-budgets.xcodeproj".freeze
   SCHEME = "simple-recurring-budgets".freeze

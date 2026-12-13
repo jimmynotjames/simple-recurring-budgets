@@ -155,7 +155,8 @@ by hand in Xcode / the project; the build number is automatic.
 
 `beta` and `release` archive and export with plain `xcodebuild`
 (`fastlane/lib/release_archive.rb`), not `build_app`: gym opens the project with
-the xcodeproj gem, which can't read the Xcode 27.2 `project.xcproj` format. The
+the xcodeproj gem, which can't read the Xcode 27.2 `project.xcproj` format. This
+is permanent: the release lanes don't depend on that gem, even once it can. The
 `.ipa` goes to `fastlane/build/` and is passed to the upload action explicitly.
 
 Xcode automatic signing (`-allowProvisioningUpdates`). For CI / multi-dev

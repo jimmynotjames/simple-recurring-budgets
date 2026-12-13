@@ -88,7 +88,7 @@ Branch on the result:
 
 **Auto-commit present** (`chore(release): set build number to N`): record N from the commit subject; go to step 5.
 
-**No auto-commit + build or upload error in the log**: surface the last 80 lines of `tmp/testflight-build.log` and stop. The branch is clean, so the user can re-run after fixing. Common causes:
+**No auto-commit + build or upload error in the log**: surface the last 80 lines of `tmp/testflight-build.log` and stop. `project.xcproj` already holds the new build number, uncommitted; restore it with `git checkout -- simple-recurring-budgets.xcodeproj/project.xcproj` so the branch is clean, then re-run after fixing (the lane asks ASC for the next build number again). Common causes:
 - *Signing failure* — run `fastlane ios verify_auth` to check ASC API key auth; verify the distribution cert and provisioning profile are valid in Xcode / ASC.
 - *Archive or export failure* — the lane stops naming `fastlane/build/logs/archive.log` or `export.log` and quoting its first `error:` lines; fix and re-run from step 3.
 - *Upload failure (ASC HTTP 500)* — transient; wait a few minutes and re-run `fastlane ios beta` on the same branch. ASC will increment the build number again.

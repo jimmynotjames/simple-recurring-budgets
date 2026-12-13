@@ -151,7 +151,7 @@ lines and stop; the version-bump commit stays on the branch, so re-run after the
   per `CONTRIBUTING.md § B`, then re-run.
 - *Signing failure* — `fastlane ios verify_auth`; check the distribution cert
   and profile in Xcode / ASC.
-- *Archive failure* — compiler error in the log; fix and re-run from step 5.
+- *Archive or export failure* — the lane stops naming `fastlane/build/logs/archive.log` or `export.log` and quoting its first `error:` lines; fix and re-run from step 5.
 - *Upload failure (ASC HTTP 500)* — transient; wait a few minutes and re-run.
 
 **Upload succeeded but no commit** (rare): stage

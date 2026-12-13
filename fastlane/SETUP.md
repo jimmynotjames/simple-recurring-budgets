@@ -10,7 +10,7 @@ App Store Connect API key (no Apple ID / 2FA).
 
 See [`CONTRIBUTING.md § B`](../CONTRIBUTING.md#b--configure-secrets-ship-or-fork-for-distribution) for the full ship / fork setup, including app secrets (`config/Secrets.local.xcconfig`) and the release ship guard (`scripts/verify_release_secrets.sh`).
 
-1. **Install** (via Homebrew at user level): `brew install fastlane`
+1. **Install** (via Homebrew at user level): `brew install fastlane`. Verified with fastlane 2.242.0.
 2. **Locale** — in `~/.bash_profile` (Fastlane requires UTF-8):
    ```bash
    export LC_ALL=en_US.UTF-8
@@ -30,6 +30,7 @@ See [`CONTRIBUTING.md § B`](../CONTRIBUTING.md#b--configure-secrets-ship-or-for
 | Lane | Status | What it does |
 |------|--------|--------------|
 | `fastlane verify_auth` | utility | Read-only API-auth check. Builds nothing. |
+| `fastlane archive_validation` | utility | Archive and export a Release `.ipa` into `tmp/archive-validation/`. No build-number change, commit or upload. |
 | `fastlane beta` | **LIVE** | Build + upload to TestFlight. Use this now. |
 | `fastlane release` | dormant | Build + App Store release binary via deliver. Not part of the standard release flow: the release checklist (`docs/app-store-release-checklist.md` Phase 4) submits the `beta`-lane TestFlight build instead, so one binary serves the final TestFlight test and the submission. Prompts first: "need fresh screenshots?"; agents (no TTY) set `RELEASE_SCREENSHOTS_HANDLED=1` to skip the prompt after confirming with the operator. |
 | `fastlane push_metadata` | dormant | Upload localized metadata only (no binary). |
@@ -151,6 +152,11 @@ Bump only `MARKETING_VERSION` (the user-facing version, e.g. `0.1` → `0.2`)
 by hand in Xcode / the project; the build number is automatic.
 
 ## Signing
+
+`beta` and `release` archive and export with plain `xcodebuild`
+(`fastlane/lib/release_archive.rb`), not `build_app`: gym opens the project with
+the xcodeproj gem, which can't read the Xcode 27.2 `project.xcproj` format. The
+`.ipa` goes to `fastlane/build/` and is passed to the upload action explicitly.
 
 Xcode automatic signing (`-allowProvisioningUpdates`). For CI / multi-dev
 cert sharing later, consider migrating to `fastlane match` (needs a separate

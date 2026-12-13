@@ -90,7 +90,7 @@ Branch on the result:
 
 **No auto-commit + build or upload error in the log**: surface the last 80 lines of `tmp/testflight-build.log` and stop. The branch is clean, so the user can re-run after fixing. Common causes:
 - *Signing failure* — run `fastlane ios verify_auth` to check ASC API key auth; verify the distribution cert and provisioning profile are valid in Xcode / ASC.
-- *Archive failure* — compiler error in the log; fix and re-run from step 3.
+- *Archive or export failure* — the lane stops naming `fastlane/build/logs/archive.log` or `export.log` and quoting its first `error:` lines; fix and re-run from step 3.
 - *Upload failure (ASC HTTP 500)* — transient; wait a few minutes and re-run `fastlane ios beta` on the same branch. ASC will increment the build number again.
 
 **Upload succeeded but no commit** (rare: `git_commit` failed after upload): the project file is changed but uncommitted. Stage and commit it manually:

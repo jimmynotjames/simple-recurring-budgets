@@ -31,11 +31,11 @@ end
 def set_project_build_number(number)
   path = File.join(RELEASE_ROOT, PROJECT_FILE)
   contents = File.read(path)
-  pattern = /"CURRENT_PROJECT_VERSION": "\d+",/
+  pattern = /"CURRENT_PROJECT_VERSION": "\d+"/
   UI.user_error!("No CURRENT_PROJECT_VERSION found in #{PROJECT_FILE}") unless contents.match?(pattern)
   # A per-configuration value (KEY[config=Name]) would escape the gsub and ship stale.
   UI.user_error!("Per-configuration CURRENT_PROJECT_VERSION is not supported") if contents.include?('"CURRENT_PROJECT_VERSION[')
-  File.write(path, contents.gsub(pattern, %("CURRENT_PROJECT_VERSION": "#{number}",)))
+  File.write(path, contents.gsub(pattern, %("CURRENT_PROJECT_VERSION": "#{number}")))
 end
 
 # Release ship guard: fails fast if placeholder secrets remain, before archive/sign/upload.

@@ -134,9 +134,9 @@ on TestFlight + 1 (`next_build_number` in the Fastfile). This:
 
 - never collides with an existing build (reads App Store Connect, which counts
   builds still processing); App Store Connect stays the source of truth;
-- writes the number into `project.pbxproj` (`set_project_build_number`,
+- writes the number into `project.xcproj` (`set_project_build_number`,
   `CURRENT_PROJECT_VERSION` on every target) before archiving, then commits
-  the change after a successful upload (`git_commit`, scoped to the pbxproj, no
+  the change after a successful upload (`git_commit`, scoped to the project file, no
   auto-push; push it yourself). The committed value tracks the last shipped
   build instead of staying `1`, and a local / Xcode (Debug) build's Settings
   → Version row shows that last-shipped number.

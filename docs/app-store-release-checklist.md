@@ -64,7 +64,7 @@ log of what shipped) gets its entry filled in at close-out (P7.5).
       > Note:
 - [ ] **P0.6** 🎈 Decide the new App Store version number. This is a product
       decision: the agent must always **prompt for it, never pick silently**.
-      `MARKETING_VERSION` in `project.pbxproj` is the **single source of
+      `MARKETING_VERSION` in `project.xcproj` is the **single source of
       truth** for the user-facing version: `Info.plist` maps it to
       `CFBundleShortVersionString`, which SettingsView displays and the
       rating prompt tracks. The one bump in P4.1 therefore covers the app,
@@ -123,7 +123,7 @@ log of what shipped) gets its entry filled in at close-out (P7.5).
       package resolve`).
       > Note:
 - [ ] **P1.8** Apple platform review: check `SWIFT_VERSION` and
-      `IPHONEOS_DEPLOYMENT_TARGET` in `project.pbxproj` against the current
+      `IPHONEOS_DEPLOYMENT_TARGET` in `project.xcproj` against the current
       Xcode/SDK and decide deliberately whether to move either. Raising the
       deployment target **drops users on older iOS: a product decision, ask
       Developer**. Raising the Swift version is a code decision (gate must stay
@@ -338,7 +338,7 @@ log of what shipped) gets its entry filled in at close-out (P7.5).
 - [ ] **P6.4** Bump `MARKETING_VERSION` to the next minor version (e.g.
       `1.0` → `1.1`, or `1.0.0` → `1.1.0`), same technique as
       `/appstore-push-release-build` step 4: update every
-      `MARKETING_VERSION = …;` occurrence in `project.pbxproj`, branch,
+      `"MARKETING_VERSION": "…",` occurrence in `project.xcproj`, branch,
       commit, PR, merge. This keeps any interim TestFlight build pushed before
       the next release cycle formally starts tagged as a future version rather
       than reusing the one just released. P4.1's reusable-candidate check

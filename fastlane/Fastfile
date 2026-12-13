@@ -9,6 +9,7 @@ RELEASE_ROOT = File.expand_path("..", __dir__)
 SCHEME = "simple-recurring-budgets"
 OUTPUT_DIR = "./build"
 APP_IDENTIFIER = "com.jimmyho.simple-recurring-budgets"
+PROJECT_FILE = "simple-recurring-budgets.xcodeproj/project.xcproj"
 
 # Next build number = highest TestFlight build + 1. Derived from App Store Connect
 # (source of truth, never collides); its builds API includes builds still processing.
@@ -21,18 +22,20 @@ def next_build_number
   latest + 1
 end
 
-# Persist the build number into project.pbxproj so local/Xcode Debug builds show the
+# Persist the build number into project.xcproj so local/Xcode Debug builds show the
 # last-shipped number (the Settings version row reads CFBundleVersion, synthesized
 # from CURRENT_PROJECT_VERSION). Uses a plain gsub so the diff is only the numeric
 # tokens: agvtool/`increment_build_number` can't be used (VERSIONING_SYSTEM is unset)
-# and the xcodeproj gem would reformat the whole file. Sets every target (app +
-# tests), like agvtool. See fastlane/SETUP.md "Build numbers".
+# and the xcodeproj gem can't read the Xcode 27.2 project format. Sets every target
+# (app + tests), like agvtool. See fastlane/SETUP.md "Build numbers".
 def set_project_build_number(number)
-  path = "../simple-recurring-budgets.xcodeproj/project.pbxproj"
+  path = File.join(RELEASE_ROOT, PROJECT_FILE)
   contents = File.read(path)
-  updated = contents.gsub(/CURRENT_PROJECT_VERSION = \d+;/,
-                          "CURRENT_PROJECT_VERSION = #{number};")
-  File.write(path, updated)
+  pattern = /"CURRENT_PROJECT_VERSION": "\d+",/
+  UI.user_error!("No CURRENT_PROJECT_VERSION found in #{PROJECT_FILE}") unless contents.match?(pattern)
+  # A per-configuration value (KEY[config=Name]) would escape the gsub and ship stale.
+  UI.user_error!("Per-configuration CURRENT_PROJECT_VERSION is not supported") if contents.include?('"CURRENT_PROJECT_VERSION[')
+  File.write(path, contents.gsub(pattern, %("CURRENT_PROJECT_VERSION": "#{number}",)))
 end
 
 # Release ship guard: fails fast if placeholder secrets remain, before archive/sign/upload.
@@ -135,7 +138,7 @@ platform :ios do
     verify_ship_secrets!
     build_number = next_build_number
     UI.message("Auto-incrementing build number to #{build_number} (TestFlight latest + 1)")
-    # Write the number into project.pbxproj so the archive and later local Debug
+    # Write the number into project.xcproj so the archive and later local Debug
     # builds carry it. -allowProvisioningUpdates lets Xcode create/refresh the
     # distribution cert + app-store profile.
     set_project_build_number(build_number)
@@ -149,12 +152,12 @@ platform :ios do
       skip_waiting_for_build_processing: true
     )
     # Commit only after a successful upload so the repo records shipped builds only.
-    # Scoped to the pbxproj; does not push.
+    # Scoped to the project file; does not push.
     git_commit(
-      path: "simple-recurring-budgets.xcodeproj/project.pbxproj",
+      path: PROJECT_FILE,
       message: "chore(release): set build number to #{build_number}"
     )
-    UI.success("Committed build #{build_number} to project.pbxproj. Push when ready.")
+    UI.success("Committed build #{build_number} to #{PROJECT_FILE}. Push when ready.")
   end
 
   # ---------------------------------------------------------------------------
@@ -182,7 +185,7 @@ platform :ios do
 
     build_number = next_build_number
     UI.message("Auto-incrementing build number to #{build_number} (TestFlight latest + 1)")
-    # See `beta`: persist the number into project.pbxproj, then archive.
+    # See `beta`: persist the number into project.xcproj, then archive.
     set_project_build_number(build_number)
     build_app(
       scheme: SCHEME,
@@ -197,12 +200,12 @@ platform :ios do
       force: true,              # skip the interactive HTML preview confirmation
       submit_for_review: false  # upload only; you press submit in ASC
     )
-    # Commit after a successful upload (scoped to pbxproj; no push).
+    # Commit after a successful upload (scoped to the project file; no push).
     git_commit(
-      path: "simple-recurring-budgets.xcodeproj/project.pbxproj",
+      path: PROJECT_FILE,
       message: "chore(release): set build number to #{build_number}"
     )
-    UI.success("Committed build #{build_number} to project.pbxproj. Push when ready.")
+    UI.success("Committed build #{build_number} to #{PROJECT_FILE}. Push when ready.")
   end
 
   # ---------------------------------------------------------------------------

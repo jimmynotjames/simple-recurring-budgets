@@ -181,10 +181,10 @@ SKIP_RELEASE_SECRETS_CHECK=1 fastlane beta
 See [§ Branding & trademarks](#branding--trademarks) and [TRADEMARK.md](TRADEMARK.md) for the full policy. Short version: before you upload to TestFlight, submit to the App Store, or distribute a binary to users, you must replace:
 
 - App icon (`simple-recurring-budgets/Resources/AppIcon.icon/`)
-- App display name (`CFBundleDisplayName = Wren` in `project.pbxproj`)
+- App display name (`CFBundleDisplayName` in `simple-recurring-budgets/Resources/Info.plist`)
 - All `fastlane/metadata/`* storefront copy (name, subtitle, keywords, description, promotional text, release notes)
 - Screenshot seed content in `simple-recurring-budgetsUITests/ScreenshotSeeds/` (if you generate store screenshots)
-- Bundle ID (`com.jimmyho.simple-recurring-budgets` in `project.pbxproj` and `fastlane/Appfile`)
+- Bundle ID (`com.jimmyho.simple-recurring-budgets` in `project.xcproj` and `fastlane/Appfile`)
 - CloudKit container (`iCloud.com.jimmyho.simple-recurring-budgets` in `.entitlements`)
 - Support / marketing URLs in `fastlane/metadata/*/support_url.txt` and `marketing_url.txt`
 - Your own `FEEDBACK_EMAIL` and `PRIVACY_POLICY_URL` in `config/Secrets.local.xcconfig`
@@ -204,7 +204,7 @@ The Wren name and these assets are not covered by the code license:
 
 | Asset                               | Location                                                                                                    |
 | ----------------------------------- | ----------------------------------------------------------------------------------------------------------- |
-| Word mark / app name **Wren**       | `INFOPLIST_KEY_CFBundleDisplayName` in `project.pbxproj`; all in-app branding strings                       |
+| Word mark / app name **Wren**       | `CFBundleDisplayName` in `simple-recurring-budgets/Resources/Info.plist`; all in-app branding strings                       |
 | App icon                            | `simple-recurring-budgets/Resources/AppIcon.icon/`                                                          |
 | App Store metadata (49 storefronts) | `fastlane/metadata/` — incl. name, subtitle, keywords, description, promo text, release notes, support URLs |
 | Screenshot seed demo data           | `simple-recurring-budgetsUITests/ScreenshotSeeds/`                                                          |

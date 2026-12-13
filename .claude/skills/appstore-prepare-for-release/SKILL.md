@@ -134,7 +134,7 @@ grep -l "Status: in-flight" releases/*.md 2>/dev/null
 1. Read `docs/app-store-release-checklist.md` fully, plus the newest
    `RELEASES.md` entry.
 2. Determine the version: read `MARKETING_VERSION` from
-   `simple-recurring-budgets.xcodeproj/project.pbxproj`, then **prompt the
+   `simple-recurring-budgets.xcodeproj/project.xcproj`, then **prompt the
    user for the new App Store version number** (AskUserQuestion, showing the
    current value and a suggested bump). It's a product decision; never pick
    it silently, and verify it matches what ASC expects (checklist P0.6).
@@ -222,7 +222,7 @@ did (method, fields, verification).
 **P4.1 — release-candidate build.** Check for a reusable candidate first:
 
 ```bash
-grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj | head -1
+grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.xcproj | head -1
 git log --oneline --grep "chore(release): set build number" -1 main
 git log <that-sha>..main --oneline -- simple-recurring-budgets/
 ```
@@ -271,8 +271,10 @@ build is live on the App Store. Rejected or abandoned candidates get no tag.
   chore commit. If it is missing, resolve it first per
   `appstore-push-release-build`'s "After the version/build PR merges".
   Before tagging, confirm it belongs to the build that went live:
-  `git show <release commit>:simple-recurring-budgets.xcodeproj/project.pbxproj | grep -m1 CURRENT_PROJECT_VERSION`
-  must equal the header's `Build`. If it doesn't (a re-cut left a stale
+  `git show <release commit>:simple-recurring-budgets.xcodeproj/project.xcproj | grep -m1 '"CURRENT_PROJECT_VERSION"'`
+  must equal the header's `Build` (a release commit from before the
+  project-format change has `project.pbxproj` instead: read
+  `CURRENT_PROJECT_VERSION` from that). If it doesn't (a re-cut left a stale
   field), resolve it again for the live build's PR.
 - **Existing tag:** check both places before creating anything:
   - local: `git rev-parse -q --verify 'vX.Y.Z^{commit}'`

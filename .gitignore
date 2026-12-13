@@ -64,7 +64,7 @@ fastlane/screenshots/screenshots.html
 !fastlane/screenshots/**/.gitkeep
 fastlane/test_output
 
-# gym build output (.ipa / .xcarchive)
+# Release lane output (.ipa / .xcarchive / xcodebuild logs)
 build/
 
 # App Store Connect API keys — never commit (belt-and-suspenders;

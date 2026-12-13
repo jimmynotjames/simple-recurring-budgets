@@ -3,11 +3,11 @@
 
 default_platform(:ios)
 require_relative "lib/metadata_publish"
+require_relative "lib/release_archive"
 
 RELEASE_ROOT = File.expand_path("..", __dir__)
 
-SCHEME = "simple-recurring-budgets"
-OUTPUT_DIR = "./build"
+OUTPUT_DIR = File.join(RELEASE_ROOT, "fastlane", "build")
 APP_IDENTIFIER = "com.jimmyho.simple-recurring-budgets"
 PROJECT_FILE = "simple-recurring-budgets.xcodeproj/project.xcproj"
 
@@ -131,6 +131,17 @@ platform :ios do
   end
 
   # ---------------------------------------------------------------------------
+  # UTILITY: archive and export a Release .ipa locally, without touching the build
+  # number, git or App Store Connect, to check signing and the archive path.
+  # ---------------------------------------------------------------------------
+  desc "Archive and export a Release .ipa locally (no upload, no commit)"
+  lane :archive_validation do
+    verify_ship_secrets!
+    ipa = ReleaseArchive.new(RELEASE_ROOT).archive_and_export(File.join(RELEASE_ROOT, "tmp", "archive-validation"))
+    UI.success("Archived and exported #{ipa}")
+  end
+
+  # ---------------------------------------------------------------------------
   # LIVE: build + ship a build to TestFlight.
   # ---------------------------------------------------------------------------
   desc "Build and upload a build to TestFlight"
@@ -142,13 +153,9 @@ platform :ios do
     # builds carry it. -allowProvisioningUpdates lets Xcode create/refresh the
     # distribution cert + app-store profile.
     set_project_build_number(build_number)
-    build_app(
-      scheme: SCHEME,
-      output_directory: OUTPUT_DIR,
-      export_method: "app-store",
-      xcargs: "-allowProvisioningUpdates"
-    )
+    ipa = ReleaseArchive.new(RELEASE_ROOT).archive_and_export(OUTPUT_DIR)
     upload_to_testflight(
+      ipa: ipa,
       skip_waiting_for_build_processing: true
     )
     # Commit only after a successful upload so the repo records shipped builds only.
@@ -187,13 +194,9 @@ platform :ios do
     UI.message("Auto-incrementing build number to #{build_number} (TestFlight latest + 1)")
     # See `beta`: persist the number into project.xcproj, then archive.
     set_project_build_number(build_number)
-    build_app(
-      scheme: SCHEME,
-      output_directory: OUTPUT_DIR,
-      export_method: "app-store",
-      xcargs: "-allowProvisioningUpdates"
-    )
+    ipa = ReleaseArchive.new(RELEASE_ROOT).archive_and_export(OUTPUT_DIR)
     upload_to_app_store(
+      ipa: ipa,
       skip_screenshots: true,   # TODO: set false when screenshots/ is populated
       skip_metadata: true,      # TODO: set false when metadata/ is translated
       precheck_include_in_app_purchases: false,

@@ -12,7 +12,7 @@ The following are trademarks and intellectual property of **Jimmy Ho**:
 
 | Mark / Asset | Description | Location in repo |
 |---|---|---|
-| **Wren** (word mark) | App display name as used in the iOS App Store | `CFBundleDisplayName = Wren` in `project.pbxproj` |
+| **Wren** (word mark) | App display name as used in the iOS App Store | `CFBundleDisplayName` in `simple-recurring-budgets/Resources/Info.plist` |
 | **Wren app icon** | The stylized icon artwork in all sizes | `simple-recurring-budgets/Resources/AppIcon.icon/` |
 | **App Store metadata** | Name, subtitle, keywords, promotional text, description, release notes — all 49 storefront locales | `fastlane/metadata/` |
 | **Screenshot seed / demo content** | Locale-specific demo budgets used when capturing App Store screenshots | `simple-recurring-budgetsUITests/ScreenshotSeeds/` |
@@ -63,10 +63,10 @@ This policy applies when you **distribute** — defined as delivering a binary (
 See [CONTRIBUTING.md § B — Configure secrets, ship, or fork for distribution](CONTRIBUTING.md#b--configure-secrets-ship-or-fork-for-distribution) for the full replacement checklist. Summary:
 
 1. App icon (`simple-recurring-budgets/Resources/AppIcon.icon/`)
-2. App display name (`CFBundleDisplayName` in `project.pbxproj`)
+2. App display name (`CFBundleDisplayName` in `simple-recurring-budgets/Resources/Info.plist`)
 3. All `fastlane/metadata/*` storefront copy
 4. Screenshot seed content (`simple-recurring-budgetsUITests/ScreenshotSeeds/`)
-5. Bundle ID (`com.jimmyho.simple-recurring-budgets` in `project.pbxproj` + `fastlane/Appfile`)
+5. Bundle ID (`com.jimmyho.simple-recurring-budgets` in `project.xcproj` + `fastlane/Appfile`)
 6. CloudKit container (`iCloud.com.jimmyho.simple-recurring-budgets` in `.entitlements`)
 7. Support / marketing URLs (`fastlane/metadata/*/support_url.txt`)
 8. Your own feedback email and privacy policy URL (`config/Secrets.local.xcconfig`)

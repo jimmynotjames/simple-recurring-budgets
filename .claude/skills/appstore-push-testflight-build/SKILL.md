@@ -1,13 +1,13 @@
 ---
 name: appstore-push-testflight-build
-description: Build and ship a TestFlight build end-to-end — creates a release branch, runs `fastlane ios beta` (auto-bumps build number from ASC, archives, uploads, auto-commits the pbxproj bump), then hands the commit to `/create-pr` (gate, push, PR) and stops; `/merge-pr` lands it on a later turn. Use when cutting a new TestFlight build. Invoked via /appstore-push-testflight-build.
+description: Build and ship a TestFlight build end-to-end — creates a release branch, runs `fastlane ios beta` (auto-bumps build number from ASC, archives, uploads, auto-commits the build-number bump), then hands the commit to `/create-pr` (gate, push, PR) and stops; `/merge-pr` lands it on a later turn. Use when cutting a new TestFlight build. Invoked via /appstore-push-testflight-build.
 ---
 
 # Push a TestFlight build
 
 Full TestFlight release cut: branch → build → upload → commit, then `/create-pr`. Merging is `/merge-pr` on a later turn.
 
-The `fastlane ios beta` lane queries App Store Connect for the next build number, bumps `CURRENT_PROJECT_VERSION` in `project.pbxproj`, archives and exports the `.ipa`, uploads it to TestFlight (without waiting for Apple to process it), and auto-commits the pbxproj change. This skill adds branch discipline, then routes the commit through the same PR path as every other change (AGENTS.md § "Where each check runs").
+The `fastlane ios beta` lane queries App Store Connect for the next build number, bumps `CURRENT_PROJECT_VERSION` in `project.xcproj`, archives and exports the `.ipa`, uploads it to TestFlight (without waiting for Apple to process it), and auto-commits the project-file change. This skill adds branch discipline, then routes the commit through the same PR path as every other change (AGENTS.md § "Where each check runs").
 
 ## Progress checklist
 
@@ -31,7 +31,7 @@ git fetch origin
 git log HEAD..origin/main --oneline
 ```
 
-- **Dirty working tree** (uncommitted or staged changes other than pbxproj): stop. The lane commits only the pbxproj, so other changes would be left behind. Ask the user to commit or stash first.
+- **Dirty working tree** (uncommitted or staged changes other than the project file): stop. The lane commits only the project file, so other changes would be left behind. Ask the user to commit or stash first.
 - **Not on `main`**: stop and confirm the user wants a build from a non-main branch.
 - **Behind `origin/main`**: pull first:
   ```bash
@@ -40,10 +40,10 @@ git log HEAD..origin/main --oneline
 
 ### 2. Create a release branch
 
-Read the current build number from `project.pbxproj`:
+Read the current build number from `project.xcproj`:
 
 ```bash
-grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj | head -1
+grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.xcproj | head -1
 ```
 
 Extract the integer N. Create the branch first: the lane's `git_commit` commits on whatever branch is checked out.
@@ -64,7 +64,7 @@ fastlane ios beta 2>&1 | tee tmp/testflight-build.log
 
 The lane (~10–15 min):
 - Queries ASC → sets the real next build number
-- Bumps `CURRENT_PROJECT_VERSION` in `project.pbxproj`
+- Bumps `CURRENT_PROJECT_VERSION` in `project.xcproj`
 - Archives and exports the `.ipa` with `-allowProvisioningUpdates`
 - Uploads to TestFlight (`skip_waiting_for_build_processing: true`)
 - Auto-commits: `chore(release): set build number to <N>`
@@ -93,15 +93,15 @@ Branch on the result:
 - *Archive failure* — compiler error in the log; fix and re-run from step 3.
 - *Upload failure (ASC HTTP 500)* — transient; wait a few minutes and re-run `fastlane ios beta` on the same branch. ASC will increment the build number again.
 
-**Upload succeeded but no commit** (rare: `git_commit` failed after upload): the pbxproj is changed but uncommitted. Stage and commit it manually:
+**Upload succeeded but no commit** (rare: `git_commit` failed after upload): the project file is changed but uncommitted. Stage and commit it manually:
 
 ```bash
-git add simple-recurring-budgets.xcodeproj/project.pbxproj
+git add simple-recurring-budgets.xcodeproj/project.xcproj
 ```
 
 Read the actual build number from the file:
 ```bash
-grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj | head -1
+grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.xcproj | head -1
 ```
 
 Write the commit message to `tmp/commit-msg.txt` with the Write tool:
@@ -135,7 +135,7 @@ Stop here: never merge on the turn the PR is opened (AGENTS.md § "Commit and PR
 git status --porcelain
 git branch --show-current
 git fetch origin && git log HEAD..origin/main --oneline   # check up to date
-grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj | head -1
+grep CURRENT_PROJECT_VERSION simple-recurring-budgets.xcodeproj/project.xcproj | head -1
 git checkout -b u/jimmyho/claude-code/testflight-build-{N+1}
 fastlane ios beta 2>&1 | tee tmp/testflight-build.log     # build + upload + auto-commit
 git log --oneline -3                                       # verify auto-commit

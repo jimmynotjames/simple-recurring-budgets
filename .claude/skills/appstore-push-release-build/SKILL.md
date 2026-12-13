@@ -1,6 +1,6 @@
 ---
 name: appstore-push-release-build
-description: Build and upload the App Store release-candidate build — confirms the release checklist has been worked through, prompts for the new App Store version number, bumps MARKETING_VERSION on a release branch, then runs `fastlane ios beta` so the candidate lands in TestFlight (auto-bumps build number from ASC, archives, uploads, auto-commits the pbxproj bump), then hands the commit to `/create-pr` (gate, push, PR) and stops; `/merge-pr` lands it on a later turn. The same binary is then manually tested via TestFlight and attached to the App Store version in ASC — one build serves both. Does NOT submit for review — that stays a manual App Store Connect step. Use when the release checklist reaches the release-candidate build step, or when asked to push a release build. Invoked via /appstore-push-release-build.
+description: Build and upload the App Store release-candidate build — confirms the release checklist has been worked through, prompts for the new App Store version number, bumps MARKETING_VERSION on a release branch, then runs `fastlane ios beta` so the candidate lands in TestFlight (auto-bumps build number from ASC, archives, uploads, auto-commits the build-number bump), then hands the commit to `/create-pr` (gate, push, PR) and stops; `/merge-pr` lands it on a later turn. The same binary is then manually tested via TestFlight and attached to the App Store version in ASC — one build serves both. Does NOT submit for review — that stays a manual App Store Connect step. Use when the release checklist reaches the release-candidate build step, or when asked to push a release build. Invoked via /appstore-push-release-build.
 ---
 
 # Push the App Store release-candidate build
@@ -19,8 +19,8 @@ is NOT used here.
 
 The `beta` lane verifies ship secrets
 (`scripts/verify_release_secrets.sh`), queries ASC for the next build number,
-bumps `CURRENT_PROJECT_VERSION` in `project.pbxproj`, archives and exports the
-`.ipa`, uploads to TestFlight, and auto-commits the pbxproj change.
+bumps `CURRENT_PROJECT_VERSION` in `project.xcproj`, archives and exports the
+`.ipa`, uploads to TestFlight, and auto-commits the project-file change.
 
 ## Preconditions
 
@@ -53,7 +53,7 @@ Print this unchecked at the start; re-print with `- [x]` as each step completes.
 Read the current value:
 
 ```bash
-grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj | head -2
+grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.xcproj | head -2
 ```
 
 Then ask the user (one AskUserQuestion call, three questions):
@@ -95,12 +95,12 @@ git checkout -b u/jimmyho/claude-code/release-vX.Y.Z
 
 ### 4. Bump MARKETING_VERSION and commit
 
-Update every `MARKETING_VERSION = …;` occurrence in
-`simple-recurring-budgets.xcodeproj/project.pbxproj` with the Edit tool
+Update every `"MARKETING_VERSION": "…",` occurrence (one per target) in
+`simple-recurring-budgets.xcodeproj/project.xcproj` with the Edit tool
 (`replace_all`), then verify:
 
 ```bash
-grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.pbxproj
+grep MARKETING_VERSION simple-recurring-budgets.xcodeproj/project.xcproj
 ```
 
 Commit it separately from the lane's build-number auto-commit. Write the message to `tmp/commit-msg.txt` with the Write tool
@@ -113,7 +113,7 @@ Co-Authored-By: <standard Claude co-author footer>
 ```
 
 ```bash
-git add simple-recurring-budgets.xcodeproj/project.pbxproj
+git add simple-recurring-budgets.xcodeproj/project.xcproj
 git commit -F tmp/commit-msg.txt
 ```
 
@@ -155,7 +155,7 @@ lines and stop; the version-bump commit stays on the branch, so re-run after the
 - *Upload failure (ASC HTTP 500)* — transient; wait a few minutes and re-run.
 
 **Upload succeeded but no commit** (rare): stage
-`simple-recurring-budgets.xcodeproj/project.pbxproj`, read N from the file,
+`simple-recurring-budgets.xcodeproj/project.xcproj`, read N from the file,
 and commit `chore(release): set build number to <N>` manually via
 `tmp/commit-msg.txt`.
 
